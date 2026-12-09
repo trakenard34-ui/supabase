@@ -4358,7 +4358,7 @@
   const usernameToEmail=name=>{const u=(name||'').trim().toLowerCase();return /^[a-z0-9][a-z0-9_.-]{2,19}$/.test(u)?u+'@shadowblade.invalid':null;};
   const $=id=>document.getElementById(id), gate=$('sbAccountGate');
   const LEGACY_DB='shadowBladeLocalProfiles_v1', LEGACY_ACTIVE='shadowBladeActiveProfile_v1';
-  let currentUser=null, cloudReady=false, syncTimer=null, syncing=false;
+  let currentUser=null, cloudReady=false, syncTimer=null, syncing=false, authLoadingUserId=null, authLoadPromise=null;
   const baseDefaults=()=>({souls:25,unlockedSkins:['classic'],unlockedWeapons:['katana'],unlockedMaps:['forest'],equippedSkin:'classic',equippedWeapon:'katana',equippedMap:'forest',conquestUnlockedLevel:1,profileXP:0,profileLevel:1,totalKills:0,totalBosses:0,achievements:[]});
   const normalize=d=>({...baseDefaults(),...(d||{})});
   function showGate(message=''){$('startScreen')?.classList.add('hidden');gate.style.display='flex';$('sbAccountBadge').style.display='none';$('sbAccountError').textContent=message;}
@@ -4387,17 +4387,30 @@
   }
   function queueCloudSave(){if(!currentUser||!cloudReady)return;clearTimeout(syncTimer);syncTimer=setTimeout(saveCloudNow,900);}
   async function finishAuth(user){
-    try{
-      $('sbAccountError').textContent='Chargement de votre progression…';
-      currentUser=user;cloudReady=false;
-      const state=await loadCloudSave(user);cloudReady=true;hideGate();
-      $('sbAccountBadge').textContent=(user.user_metadata?.warrior_name||user.email?.split('@')[0]||'GUERRIER').slice(0,18).toUpperCase();
-      if(typeof updateSoulsUI==='function')updateSoulsUI();
-      renderProfileCard();
-      if(state==='migrated'&&typeof showCombatToast==='function')showCombatToast('ANCIENNE PROGRESSION IMPORTÉE EN LIGNE');
-      else if(state==='cloud'&&typeof showCombatToast==='function')showCombatToast('PROGRESSION CLOUD RESTAURÉE');
-      dailyLoginReward();
-    }catch(e){currentUser=null;cloudReady=false;showGate('Impossible de charger la sauvegarde : '+e.message);}
+    if(!user)return;
+    if(currentUser?.id===user.id&&cloudReady)return;
+    if(authLoadingUserId===user.id&&authLoadPromise)return authLoadPromise;
+    authLoadingUserId=user.id;
+    authLoadPromise=(async()=>{
+      try{
+        $('sbAccountError').textContent='Chargement de votre progression…';
+        currentUser=user;cloudReady=false;
+        const state=await loadCloudSave(user);cloudReady=true;hideGate();
+        $('sbAccountBadge').textContent=(user.user_metadata?.warrior_name||user.user_metadata?.username||user.email?.split('@')[0]||'GUERRIER').slice(0,18).toUpperCase();
+        if(typeof updateSoulsUI==='function')updateSoulsUI();
+        renderProfileCard();
+        if(state==='migrated'&&typeof showCombatToast==='function')showCombatToast('ANCIENNE PROGRESSION IMPORTÉE EN LIGNE');
+        else if(state==='cloud'&&typeof showCombatToast==='function')showCombatToast('PROGRESSION CLOUD RESTAURÉE');
+        dailyLoginReward();
+      }catch(e){
+        currentUser=null;cloudReady=false;
+        console.error('Shadow Blade: échec de restauration cloud',e);
+        showGate('Connexion réussie, mais sauvegarde impossible à charger. Réessaie dans quelques instants. Détail : '+(e?.message||String(e)));
+      }finally{
+        authLoadingUserId=null;authLoadPromise=null;
+      }
+    })();
+    return authLoadPromise;
   }
   async function signIn(){const username=$('sbAuthUsername').value.trim(),email=usernameToEmail(username),password=$('sbAuthPassword').value;if(!email||!password){$('sbAccountError').textContent='Entrez un pseudo valide (3 à 20 caractères : lettres, chiffres, point, tiret ou _ ) et votre mot de passe.';return;}try{$('sbAccountError').textContent='Connexion…';const {data,error}=await cloud.auth.signInWithPassword({email,password});if(error)throw error;await finishAuth(data.user);}catch(e){$('sbAccountError').textContent='Connexion impossible : pseudo ou mot de passe incorrect.';}}
   async function signUp(){const username=$('sbAuthUsername').value.trim(),email=usernameToEmail(username),password=$('sbAuthPassword').value,name=$('sbAuthName').value.trim().replace(/\s+/g,' ');if(!email||password.length<6||name.length<2){$('sbAccountError').textContent='Choisissez un pseudo de 3 à 20 caractères, un mot de passe de 6 caractères minimum et un nom de guerrier.';return;}try{$('sbAccountError').textContent='Création du compte…';const {data,error}=await cloud.auth.signUp({email,password,options:{data:{warrior_name:name,username:username.toLowerCase()}}});if(error)throw error;if(data.session&&data.user)await finishAuth(data.user);else $('sbAccountError').textContent='Compte créé. Si la connexion ne se fait pas automatiquement, la confirmation des e-mails doit être désactivée dans Supabase.';}catch(e){$('sbAccountError').textContent=e.message;}}
