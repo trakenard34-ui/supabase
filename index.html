@@ -4335,9 +4335,9 @@
  <div class="sb-card">
   <div style="font:800 11px ui-monospace,monospace;letter-spacing:.25em;color:#d4af37">SHADOW BLADE · COMPTE EN LIGNE</div>
   <h2 style="font:900 28px Georgia,serif;margin:8px 0;color:#fff">Votre légende vous suit partout</h2>
-  <p style="font:13px Georgia,serif;color:#aaa;margin-bottom:16px">Créez un compte ou connectez-vous pour retrouver votre personnage et sa progression sur tous vos appareils.</p>
-  <label style="font:700 10px ui-monospace,monospace;color:#d4af37">ADRESSE E-MAIL</label>
-  <input id="sbAuthEmail" type="email" autocomplete="email" placeholder="vous@exemple.com">
+  <p style="font:13px Georgia,serif;color:#aaa;margin-bottom:16px">Créez un compte avec un nom de joueur et un mot de passe. Aucune adresse e-mail n’est demandée.</p>
+  <label style="font:700 10px ui-monospace,monospace;color:#d4af37">NOM DE COMPTE</label>
+  <input id="sbAuthUsername" type="text" autocomplete="username" maxlength="20" placeholder="Ex. : OmbreNoire">
   <label style="font:700 10px ui-monospace,monospace;color:#d4af37">MOT DE PASSE</label>
   <input id="sbAuthPassword" type="password" autocomplete="current-password" minlength="6" placeholder="6 caractères minimum">
   <label style="font:700 10px ui-monospace,monospace;color:#d4af37">NOM DU GUERRIER (création de compte)</label>
@@ -4354,6 +4354,8 @@
   const SUPABASE_URL='https://bmuyudetgxswhfixgpwl.supabase.co';
   const SUPABASE_KEY='sb_publishable_f-vykFm_lPCvXGHe6ac0GQ_lNHA521g';
   const cloud=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  // Identifiant interne dérivé du pseudo : aucune adresse e-mail réelle n'est demandée.
+  const usernameToEmail=name=>{const u=(name||'').trim().toLowerCase();return /^[a-z0-9][a-z0-9_.-]{2,19}$/.test(u)?u+'@shadowblade.invalid':null;};
   const $=id=>document.getElementById(id), gate=$('sbAccountGate');
   const LEGACY_DB='shadowBladeLocalProfiles_v1', LEGACY_ACTIVE='shadowBladeActiveProfile_v1';
   let currentUser=null, cloudReady=false, syncTimer=null, syncing=false;
@@ -4397,11 +4399,12 @@
       dailyLoginReward();
     }catch(e){currentUser=null;cloudReady=false;showGate('Impossible de charger la sauvegarde : '+e.message);}
   }
-  async function signIn(){const email=$('sbAuthEmail').value.trim(),password=$('sbAuthPassword').value;if(!email||!password){$('sbAccountError').textContent='Renseignez votre e-mail et votre mot de passe.';return;}try{$('sbAccountError').textContent='Connexion…';const {data,error}=await cloud.auth.signInWithPassword({email,password});if(error)throw error;await finishAuth(data.user);}catch(e){$('sbAccountError').textContent=e.message;}}
-  async function signUp(){const email=$('sbAuthEmail').value.trim(),password=$('sbAuthPassword').value,name=$('sbAuthName').value.trim().replace(/\s+/g,' ');if(!email||password.length<6||name.length<2){$('sbAccountError').textContent='Saisissez un e-mail valide, un mot de passe de 6 caractères minimum et un nom de guerrier.';return;}try{$('sbAccountError').textContent='Création du compte…';const {data,error}=await cloud.auth.signUp({email,password,options:{data:{warrior_name:name}}});if(error)throw error;if(data.session&&data.user)await finishAuth(data.user);else $('sbAccountError').textContent='Compte créé ! Vérifiez votre boîte e-mail pour confirmer votre adresse, puis connectez-vous.';}catch(e){$('sbAccountError').textContent=e.message;}}
+  async function signIn(){const username=$('sbAuthUsername').value.trim(),email=usernameToEmail(username),password=$('sbAuthPassword').value;if(!email||!password){$('sbAccountError').textContent='Entrez un pseudo valide (3 à 20 caractères : lettres, chiffres, point, tiret ou _ ) et votre mot de passe.';return;}try{$('sbAccountError').textContent='Connexion…';const {data,error}=await cloud.auth.signInWithPassword({email,password});if(error)throw error;await finishAuth(data.user);}catch(e){$('sbAccountError').textContent='Connexion impossible : pseudo ou mot de passe incorrect.';}}
+  async function signUp(){const username=$('sbAuthUsername').value.trim(),email=usernameToEmail(username),password=$('sbAuthPassword').value,name=$('sbAuthName').value.trim().replace(/\s+/g,' ');if(!email||password.length<6||name.length<2){$('sbAccountError').textContent='Choisissez un pseudo de 3 à 20 caractères, un mot de passe de 6 caractères minimum et un nom de guerrier.';return;}try{$('sbAccountError').textContent='Création du compte…';const {data,error}=await cloud.auth.signUp({email,password,options:{data:{warrior_name:name,username:username.toLowerCase()}}});if(error)throw error;if(data.session&&data.user)await finishAuth(data.user);else $('sbAccountError').textContent='Compte créé. Si la connexion ne se fait pas automatiquement, la confirmation des e-mails doit être désactivée dans Supabase.';}catch(e){$('sbAccountError').textContent=e.message;}}
   async function signOut(){await saveCloudNow();await cloud.auth.signOut();currentUser=null;cloudReady=false;showGate('Vous êtes déconnecté.');}
   $('sbSignIn').addEventListener('click',signIn);$('sbSignUp').addEventListener('click',signUp);
   $('sbAuthPassword').addEventListener('keydown',e=>{if(e.key==='Enter')signIn();});
+  $('sbAuthUsername').addEventListener('keydown',e=>{if(e.key==='Enter')signIn();});
   $('sbAccountBadge').addEventListener('click',signOut);
   const oldPersist=persistSaveData;
   persistSaveData=function(){oldPersist();queueCloudSave();};
