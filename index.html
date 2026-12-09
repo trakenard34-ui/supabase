@@ -4392,20 +4392,28 @@
     if(authLoadingUserId===user.id&&authLoadPromise)return authLoadPromise;
     authLoadingUserId=user.id;
     authLoadPromise=(async()=>{
+      // Étape critique : restaurer la sauvegarde. Une erreur d'affichage ne doit
+      // jamais annuler une authentification déjà réussie.
       try{
         $('sbAccountError').textContent='Chargement de votre progression…';
         currentUser=user;cloudReady=false;
-        const state=await loadCloudSave(user);cloudReady=true;hideGate();
+        const state=await loadCloudSave(user);
+        cloudReady=true;
         $('sbAccountBadge').textContent=(user.user_metadata?.warrior_name||user.user_metadata?.username||user.email?.split('@')[0]||'GUERRIER').slice(0,18).toUpperCase();
-        if(typeof updateSoulsUI==='function')updateSoulsUI();
-        renderProfileCard();
-        if(state==='migrated'&&typeof showCombatToast==='function')showCombatToast('ANCIENNE PROGRESSION IMPORTÉE EN LIGNE');
-        else if(state==='cloud'&&typeof showCombatToast==='function')showCombatToast('PROGRESSION CLOUD RESTAURÉE');
-        dailyLoginReward();
+        hideGate();
+        // Les éléments d'interface sont isolés : une erreur audio/graphique
+        // ne doit plus renvoyer le joueur vers l'écran de connexion.
+        try{if(typeof updateSoulsUI==='function')updateSoulsUI();}catch(uiError){console.error('Shadow Blade: erreur interface des âmes',uiError);}
+        try{if(typeof renderProfileCard==='function')renderProfileCard();}catch(uiError){console.error('Shadow Blade: erreur interface du profil',uiError);}
+        try{
+          if(state==='migrated'&&typeof showCombatToast==='function')showCombatToast('ANCIENNE PROGRESSION IMPORTÉE EN LIGNE');
+          else if(state==='cloud'&&typeof showCombatToast==='function')showCombatToast('PROGRESSION CLOUD RESTAURÉE');
+        }catch(uiError){console.error('Shadow Blade: erreur notification',uiError);}
+        try{dailyLoginReward();}catch(rewardError){console.error('Shadow Blade: erreur récompense quotidienne',rewardError);}
       }catch(e){
         currentUser=null;cloudReady=false;
         console.error('Shadow Blade: échec de restauration cloud',e);
-        showGate('Connexion réussie, mais sauvegarde impossible à charger. Réessaie dans quelques instants. Détail : '+(e?.message||String(e)));
+        showGate('Connexion réussie, mais la sauvegarde cloud a échoué : '+(e?.message||String(e)));
       }finally{
         authLoadingUserId=null;authLoadPromise=null;
       }
