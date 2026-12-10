@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>SHADOW BLADE — Chroniques de l'Encre</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -156,6 +157,44 @@
     </style>
 </head>
 <body class="relative w-full h-full bg-[#08080a]">
+
+    <!-- Authentification Shadow Blade : identifiant + mot de passe, sans adresse e-mail -->
+    <style>
+      #sbAuthOverlay{position:fixed;inset:0;z-index:200;background:radial-gradient(ellipse at center,rgba(30,18,18,.96),rgba(4,4,7,.99));display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}
+      #sbAuthOverlay[hidden]{display:none!important}
+      #sbAuthCard{width:min(100%,460px);padding:28px;background:linear-gradient(160deg,rgba(29,25,26,.98),rgba(9,9,12,.99));border:1px solid rgba(212,175,55,.42);box-shadow:0 24px 80px #000;clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 12px,100% calc(100% - 12px),calc(100% - 12px) 100%,12px 100%,0 calc(100% - 12px),0 12px)}
+      #sbAuthOverlay input{width:100%;background:#09090b;border:1px solid rgba(212,175,55,.3);color:#f5f5f4;padding:12px 13px;outline:none;border-radius:2px;user-select:text;-webkit-user-select:text}
+      #sbAuthOverlay input:focus{border-color:#d4af37;box-shadow:0 0 0 2px #d4af3722}
+      #sbAuthOverlay label{display:block;text-align:left;color:#c9b98e;font:700 10px 'JetBrains Mono',monospace;letter-spacing:.14em;margin:13px 0 6px}
+      #sbAuthMessage{min-height:38px;font:12px 'Inter',sans-serif;color:#d6d3d1;margin-top:12px;white-space:pre-wrap}
+      .sb-auth-tab{padding:10px 14px;border-bottom:2px solid transparent;color:#9ca3af;font:700 11px 'Cinzel',serif;letter-spacing:.12em}
+      .sb-auth-tab.active{color:#f5d77b;border-color:#c82333}
+    </style>
+    <div id="sbAuthOverlay" role="dialog" aria-modal="true" aria-labelledby="sbAuthTitle">
+      <section id="sbAuthCard">
+        <div style="text-align:center;color:#c82333;font:700 10px 'JetBrains Mono',monospace;letter-spacing:.28em">SHADOW BLADE • COMPTE JOUEUR</div>
+        <h2 id="sbAuthTitle" style="text-align:center;color:#f5f5f4;font:900 27px 'Cinzel',serif;letter-spacing:.12em;margin:8px 0 5px">ACCÈS AU TEMPLE</h2>
+        <p style="text-align:center;color:#a8a29e;font:italic 15px 'Cormorant Garamond',serif;margin-bottom:18px">Retrouve ta progression sur tous tes appareils.</p>
+        <div style="display:flex;justify-content:center;border-bottom:1px solid #d4af3733;margin-bottom:14px">
+          <button type="button" class="sb-auth-tab active" id="sbLoginTab">SE CONNECTER</button>
+          <button type="button" class="sb-auth-tab" id="sbSignupTab">CRÉER UN COMPTE</button>
+        </div>
+        <form id="sbAuthForm" autocomplete="on">
+          <label for="sbUsername">IDENTIFIANT</label>
+          <input id="sbUsername" name="username" type="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_-]+" autocomplete="username" placeholder="Ex : GuerrierNoir" required>
+          <label for="sbPassword">MOT DE PASSE</label>
+          <input id="sbPassword" name="password" type="password" minlength="8" autocomplete="current-password" placeholder="8 caractères minimum" required>
+          <div id="sbConfirmWrap" hidden>
+            <label for="sbPasswordConfirm">CONFIRMER LE MOT DE PASSE</label>
+            <input id="sbPasswordConfirm" name="passwordConfirm" type="password" minlength="8" autocomplete="new-password" placeholder="Retape ton mot de passe">
+          </div>
+          <button id="sbAuthSubmit" type="submit" class="btn-lacquer" style="width:100%;margin-top:20px;padding:13px;color:white;font:700 12px 'Cinzel',serif;letter-spacing:.18em">SE CONNECTER</button>
+        </form>
+        <div id="sbAuthMessage" role="status" aria-live="polite">Connexion requise pour accéder à ta sauvegarde.</div>
+        <p style="font:10px 'Inter',sans-serif;color:#77716b;text-align:center;line-height:1.5;margin-top:8px">Aucune adresse e-mail à saisir. Choisis un identifiant unique et garde ton mot de passe en lieu sûr.</p>
+      </section>
+    </div>
+
 
     <!-- Canvas Principal du Jeu -->
     <canvas id="gameCanvas"></canvas>
@@ -370,6 +409,11 @@
                 « L'acier ne doute pas. Dans l'ombre des pagodes, chaque entaille scelle le destin. »
             </p>
 
+            <div id="sbAccountBar" class="flex items-center justify-center gap-3 mb-4 text-[10px] font-mono-tech text-[#d4af37]">
+                <span id="sbAccountLabel">COMPTE NON CONNECTÉ</span>
+                <button id="sbAccountSwitch" type="button" class="btn-steel px-3 py-1.5 text-[10px] tracking-wider">CHANGER DE COMPTE</button>
+                <button id="sbLogoutBtn" type="button" class="btn-steel px-3 py-1.5 text-[10px] tracking-wider">DÉCONNEXION</button>
+            </div>
             <!-- Boutons d'Action Principaux -->
             <div class="flex flex-wrap justify-center gap-4 mb-6">
                 <button id="openSettingsBtn" class="btn-steel cut-corner px-6 py-3.5 font-epic font-bold text-sm text-[#d4af37] tracking-[0.16em] cursor-pointer" data-i18n="SETTINGS_TITLE">SETTINGS</button>
@@ -997,7 +1041,8 @@
                     cost: 0,
                     svgKey: 'map_forest',
                     skyTop: '#05060b',
-                    skyMid: '#0c1220',                    skyBot: '#162036',
+                    skyMid: '#0c1220',
+                    skyBot: '#162036',
                     groundLine: '#94a3b8',
                     particleColor: 'rgba(226, 232, 240, 0.55)'
                 },
@@ -1096,9 +1141,11 @@
             try {
                 localStorage.setItem('shadowBladeSave_v1', JSON.stringify(saveData));
             } catch (e) {
-                console.warn('Impossible de sauvegarder', e);
+                console.warn('Impossible de sauvegarder localement', e);
             }
             updateSoulsUI();
+            // La sauvegarde distante est déclenchée automatiquement après chaque modification.
+            if (window.shadowBladeCloudSave) window.shadowBladeCloudSave();
         }
 
         function updateSoulsUI() {
@@ -1996,7 +2043,8 @@
 
             startAttackInput() {
                 keys.attackHeld = true;
-                this.chargeTimer = 0;                this.attack();
+                this.chargeTimer = 0;
+                this.attack();
             }
 
             releaseAttackInput() {
@@ -2996,6 +3044,7 @@
 
             const grid = document.getElementById('armoryGrid');
             grid.innerHTML = '';
+
             const items = CATALOG[tab];
             const unlockedList = tab === 'skins' ? saveData.unlockedSkins :
                                  tab === 'weapons' ? saveData.unlockedWeapons : saveData.unlockedMaps;
@@ -3272,14 +3321,16 @@
             'LANGUAGE_NOTE':'English is the default language. Your choice is saved on this device.',
             'BACK':'BACK','PAUSED_KICKER':'THE BATTLE IS ON HOLD','PAUSED_TITLE':'PAUSED',
             'PAUSED_DESC':'Take a breath, warrior.','RESUME':'RESUME','QUIT_MENU':'QUIT TO MENU',
-            'ESC_HINT':'Press ESC to resume','PAUSE':'PAUSE'
+            'ESC_HINT':'Press ESC to resume','PAUSE':'PAUSE',
+            'DAILY_KICKER':'OPTIONAL DAILY CONTRACT','DAILY_TITLE':"THE HUNTER'S MARK",'DAILY_DESC':'Defeat 12 enemies in any mode.'
           },
           fr: {
             'SETTINGS_KICKER':'OPTIONS DU JEU','SETTINGS_TITLE':'PARAMÈTRES','LANGUAGE_LABEL':'Langue',
             'LANGUAGE_NOTE':'L’anglais est la langue par défaut. Votre choix est enregistré sur cet appareil.',
             'BACK':'RETOUR','PAUSED_KICKER':'LE COMBAT EST EN PAUSE','PAUSED_TITLE':'PAUSE',
             'PAUSED_DESC':'Reprenez votre souffle, guerrier.','RESUME':'REPRENDRE','QUIT_MENU':'QUITTER VERS LE MENU',
-            'ESC_HINT':'Appuyez sur ÉCHAP pour reprendre','PAUSE':'PAUSE'
+            'ESC_HINT':'Appuyez sur ÉCHAP pour reprendre','PAUSE':'PAUSE',
+            'DAILY_KICKER':'CONTRAT QUOTIDIEN FACULTATIF','DAILY_TITLE':'LA MARQUE DU CHASSEUR','DAILY_DESC':'Éliminez 12 ennemis dans n’importe quel mode.'
           },
           de: {
             'ÂMES RÉCOLTÉES :':'GESAMMELTE SEELEN:','Voie du Sabre Silencieux':'DER WEG DER STILLEN KLINGE',
@@ -3303,7 +3354,8 @@
             'LANGUAGE_NOTE':'Englisch ist die Standardsprache. Deine Auswahl wird auf diesem Gerät gespeichert.',
             'BACK':'ZURÜCK','PAUSED_KICKER':'DER KAMPF RUHT','PAUSED_TITLE':'PAUSE',
             'PAUSED_DESC':'Atme kurz durch, Krieger.','RESUME':'WEITERSPIELEN','QUIT_MENU':'ZUM MENÜ',
-            'ESC_HINT':'ESC drücken zum Fortsetzen','PAUSE':'PAUSE'
+            'ESC_HINT':'ESC drücken zum Fortsetzen','PAUSE':'PAUSE',
+            'DAILY_KICKER':'FREIWILLIGER TAGESAUFTRAG','DAILY_TITLE':'DIE MARKE DES JÄGERS','DAILY_DESC':'Besiege 12 Gegner in einem beliebigen Modus.'
           }
         };
 
@@ -3994,7 +4046,8 @@
     const originalSoulUi=updateSoulsUI;
     let lastKnownSouls=typeof saveData!=='undefined'?Number(saveData.souls)||0:0;
     updateSoulsUI=function(){
-      const before=lastKnownSouls;      originalSoulUi();
+      const before=lastKnownSouls;
+      originalSoulUi();
       const now=typeof saveData!=='undefined'?Number(saveData.souls)||0:before;
       if(now>before) launchSoulBurst();
       lastKnownSouls=now;
@@ -4255,10 +4308,16 @@
 // DAILY MISSIONS: three rotating-by-date objectives with separate rewards.
 (function installDailyMissions(){
   const missions=[
-    {id:'kills',title:'Chasseur',desc:'Éliminer 8 ennemis',goal:8,reward:8},
-    {id:'boss',title:'Briseur de colosses',desc:'Vaincre 1 boss',goal:1,reward:12},
-    {id:'combo',title:'Lame inarrêtable',desc:'Atteindre un combo de 10 coups',goal:10,reward:10}
+    {id:'kills',goal:8,reward:8,labels:{fr:['Chasseur','Éliminer 8 ennemis'],en:['Hunter','Defeat 8 enemies'],de:['Jäger','Besiege 8 Gegner']}},
+    {id:'boss',goal:1,reward:12,labels:{fr:['Briseur de colosses','Vaincre 1 boss'],en:['Colossus Breaker','Defeat 1 boss'],de:['Kolossbrecher','Besiege 1 Boss']}},
+    {id:'combo',goal:10,reward:10,labels:{fr:['Lame inarrêtable','Atteindre un combo de 10 coups'],en:['Unstoppable Blade','Reach a 10-hit combo'],de:['Unaufhaltsame Klinge','Erreiche eine 10-Treffer-Kombo']}}
   ];
+  const words={
+    fr:{heading:'✦ MISSIONS QUOTIDIENNES',done:'✓ TERMINÉE',renew:'Renouvellement chaque jour · Récompenses automatiques',souls:'ÂMES',mission:'MISSION TERMINÉE',contract:'CONTRAT'},
+    en:{heading:'✦ DAILY MISSIONS',done:'✓ COMPLETED',renew:'Refreshes daily · Rewards are granted automatically',souls:'SOULS',mission:'MISSION COMPLETE',contract:'CONTRACT'},
+    de:{heading:'✦ TÄGLICHE MISSIONEN',done:'✓ ABGESCHLOSSEN',renew:'Tägliche Erneuerung · Belohnungen werden automatisch vergeben',souls:'SEELEN',mission:'MISSION ABGESCHLOSSEN',contract:'AUFTRAG'}
+  };
+  function lang(){return words[currentLanguage] ? currentLanguage : 'en';}
   function dayKey(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
   function state(){
     const day=dayKey();
@@ -4274,16 +4333,18 @@
     let host=document.getElementById('dailyMissionsCard');
     if(!host){host=document.createElement('section');host.id='dailyMissionsCard';host.style.cssText='margin-top:14px;padding:14px;background:linear-gradient(145deg,rgba(13,25,30,.97),rgba(5,10,14,.97));border:1px solid rgba(212,175,55,.45);color:#e8e3d2;';anchor.insertAdjacentElement('afterend',host);}
     const st=state();
-    host.innerHTML=`<div style="font:800 11px ui-monospace,monospace;letter-spacing:.18em;color:#d4af37;margin-bottom:10px">✦ MISSIONS QUOTIDIENNES</div>`+
+    const w=words[lang()];
+    host.innerHTML=`<div style="font:800 11px ui-monospace,monospace;letter-spacing:.18em;color:#d4af37;margin-bottom:10px">${w.heading}</div>`+
       missions.map(m=>{
         const n=Math.min(m.goal,st.progress[m.id]||0),done=st.claimed.includes(m.id),pct=n/m.goal*100;
+        const label=m.labels[lang()];
         return `<div style="padding:9px 0;border-top:1px solid #ffffff18">
-          <div style="display:flex;justify-content:space-between;gap:8px;font:700 12px ui-monospace,monospace"><span>${m.title}</span><strong style="color:${done?'#80d6a5':'#e2c36d'}">${done?'✓ TERMINÉE':`+${m.reward} ✧`}</strong></div>
-          <div style="font:11px ui-monospace,monospace;color:#aab8b9;margin:4px 0 7px">${m.desc}</div>
+          <div style="display:flex;justify-content:space-between;gap:8px;font:700 12px ui-monospace,monospace"><span>${label[0]}</span><strong style="color:${done?'#80d6a5':'#e2c36d'}">${done?w.done:`+${m.reward} ✧`}</strong></div>
+          <div style="font:11px ui-monospace,monospace;color:#aab8b9;margin:4px 0 7px">${label[1]}</div>
           <div style="height:5px;background:#ffffff18;border-radius:8px;overflow:hidden"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#9b7425,#f3d77e)"></div></div>
           <div style="text-align:right;font:10px ui-monospace,monospace;color:#aab8b9;margin-top:3px">${n}/${m.goal}</div>
         </div>`;
-      }).join('')+`<div style="font:10px ui-monospace,monospace;color:#829397;margin-top:8px">Renouvellement chaque jour · Récompenses automatiques</div>`;
+      }).join('')+`<div style="font:10px ui-monospace,monospace;color:#829397;margin-top:8px">${w.renew}</div>`;
   }
   function advance(id,value=1){
     const st=state(),m=missions.find(x=>x.id===id);if(!m||st.claimed.includes(id))return;
@@ -4291,8 +4352,8 @@
     if(st.progress[id]>=m.goal){
       st.claimed.push(id);saveData.souls=(saveData.souls||0)+m.reward;
       if(typeof runSoulsEarned!=='undefined')runSoulsEarned+=m.reward;
-      if(typeof addFloatingText==='function')addFloatingText(player?player.x:width/2,player?player.y-125:height/2,`MISSION : +${m.reward} ÂMES`,'#d4af37',true);
-      if(typeof showCombatToast==='function')showCombatToast(`MISSION TERMINÉE · +${m.reward} ÂMES`);
+      if(typeof addFloatingText==='function')addFloatingText(player?player.x:width/2,player?player.y-125:height/2,`${words[lang()].mission} : +${m.reward} ${words[lang()].souls}`,'#d4af37',true);
+      if(typeof showCombatToast==='function')showCombatToast(`${words[lang()].mission} · +${m.reward} ${words[lang()].souls}`);
       if(typeof spawnParticles==='function')spawnParticles(player?player.x:width/2,player?player.y-70:height/2,'#d4af37',22);
     }
     persistSaveData();render();
@@ -4318,131 +4379,162 @@
 </script>
 
 
-<!-- COMPTES SUPABASE + SAUVEGARDE CLOUD + PROGRESSION LONG TERME -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>
-#sbAccountGate{position:fixed;inset:0;z-index:250;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(3,4,7,.97);backdrop-filter:blur(10px)}
-#sbAccountGate .sb-card{width:min(520px,100%);max-height:92vh;overflow:auto;padding:26px;background:linear-gradient(145deg,#17151a,#08090c);border:1px solid rgba(212,175,55,.55);box-shadow:0 24px 80px #000;color:#eee}
-#sbAccountGate input{width:100%;padding:13px;margin:8px 0 12px;background:#090a0d;border:1px solid #6b5b36;color:#fff;outline:none}
-#sbAccountGate button{padding:12px 16px;font:700 12px ui-monospace,monospace;letter-spacing:.08em}
-.sb-account-btn{background:linear-gradient(90deg,#9b252d,#c18b32);color:white}
-.sb-secondary-btn{background:#191a20;border:1px solid #66552d;color:#e8d7a4}
-#sbProgressCard{width:min(440px,92vw);margin:14px auto 0;padding:14px 18px;text-align:left;border:1px solid rgba(212,175,55,.38);background:linear-gradient(110deg,rgba(50,35,13,.4),rgba(12,12,16,.85))}
-#sbProgressCard .sb-xp{height:7px;background:#282323;margin-top:8px;overflow:hidden}#sbProgressCard .sb-xp span{display:block;height:100%;background:linear-gradient(90deg,#9b252d,#e7c66a)}
-#sbAccountBadge{position:fixed;right:12px;top:12px;z-index:45;padding:7px 10px;background:#0b0c10dd;border:1px solid #a8873e;color:#e9d18a;font:700 10px ui-monospace,monospace;cursor:pointer}
-</style>
-<div id="sbAccountGate">
- <div class="sb-card">
-  <div style="font:800 11px ui-monospace,monospace;letter-spacing:.25em;color:#d4af37">SHADOW BLADE · COMPTE EN LIGNE</div>
-  <h2 style="font:900 28px Georgia,serif;margin:8px 0;color:#fff">Votre légende vous suit partout</h2>
-  <p style="font:13px Georgia,serif;color:#aaa;margin-bottom:16px">Créez un compte avec un nom de joueur et un mot de passe. Aucune adresse e-mail n’est demandée.</p>
-  <label style="font:700 10px ui-monospace,monospace;color:#d4af37">NOM DE COMPTE</label>
-  <input id="sbAuthUsername" type="text" autocomplete="username" maxlength="20" placeholder="Ex. : OmbreNoire">
-  <label style="font:700 10px ui-monospace,monospace;color:#d4af37">MOT DE PASSE</label>
-  <input id="sbAuthPassword" type="password" autocomplete="current-password" minlength="6" placeholder="6 caractères minimum">
-  <label style="font:700 10px ui-monospace,monospace;color:#d4af37">NOM DU GUERRIER (création de compte)</label>
-  <input id="sbAuthName" maxlength="20" autocomplete="nickname" placeholder="Ex. : OmbreNoire">
-  <button id="sbSignIn" class="sb-account-btn" style="width:100%;margin:4px 0">SE CONNECTER</button>
-  <button id="sbSignUp" class="sb-secondary-btn" style="width:100%;margin:4px 0">CRÉER UN COMPTE</button>
-  <p id="sbAccountError" aria-live="polite" style="font:11px ui-monospace,monospace;color:#fca5a5;margin-top:12px;min-height:32px;line-height:1.5"></p>
-  <p style="font:10px ui-monospace,monospace;color:#7f858b;line-height:1.5">La sauvegarde en ligne est protégée : chaque compte ne peut lire et modifier que sa propre progression. Ne partagez jamais votre mot de passe.</p>
- </div>
-</div>
-<button id="sbAccountBadge" style="display:none" title="Compte et déconnexion">COMPTE</button>
 <script>
 (() => {
-  const SUPABASE_URL='https://bmuyudetgxswhfixgpwl.supabase.co';
-  const SUPABASE_KEY='sb_publishable_f-vykFm_lPCvXGHe6ac0GQ_lNHA521g';
-  const cloud=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-  // Identifiant interne dérivé du pseudo : aucune adresse e-mail réelle n'est demandée.
-  const usernameToEmail=name=>{const u=(name||'').trim().toLowerCase();return /^[a-z0-9][a-z0-9_.-]{2,19}$/.test(u)?u+'@shadowblade.invalid':null;};
-  const $=id=>document.getElementById(id), gate=$('sbAccountGate');
-  const LEGACY_DB='shadowBladeLocalProfiles_v1', LEGACY_ACTIVE='shadowBladeActiveProfile_v1';
-  let currentUser=null, cloudReady=false, syncTimer=null, syncing=false, authLoadingUserId=null, authLoadPromise=null;
-  const baseDefaults=()=>({souls:25,unlockedSkins:['classic'],unlockedWeapons:['katana'],unlockedMaps:['forest'],equippedSkin:'classic',equippedWeapon:'katana',equippedMap:'forest',conquestUnlockedLevel:1,profileXP:0,profileLevel:1,totalKills:0,totalBosses:0,achievements:[]});
-  const normalize=d=>({...baseDefaults(),...(d||{})});
-  function showGate(message=''){$('startScreen')?.classList.add('hidden');gate.style.display='flex';$('sbAccountBadge').style.display='none';$('sbAccountError').textContent=message;}
-  function hideGate(){gate.style.display='none';$('startScreen')?.classList.remove('hidden');$('sbAccountBadge').style.display='block';}
-  function legacySave(){try{const db=JSON.parse(localStorage.getItem(LEGACY_DB)||'{}');const active=localStorage.getItem(LEGACY_ACTIVE);if(active&&db[active]?.data)return normalize(db[active].data);const old=JSON.parse(localStorage.getItem('shadowBladeSave_v1')||'null');return old?normalize(old):null;}catch(e){return null;}}
-  async function loadCloudSave(user){
-    const {data,error}=await cloud.from('shadow_blade_saves').select('save_data,updated_at').eq('user_id',user.id).maybeSingle();
-    if(error)throw error;
-    if(data?.save_data){saveData=normalize(data.save_data);localStorage.setItem('shadowBladeSave_v1',JSON.stringify(saveData));return 'cloud';}
-    const old=legacySave();saveData=old||normalize(typeof saveData==='object'?saveData:null);
-    const {error:insertError}=await cloud.from('shadow_blade_saves').upsert({user_id:user.id,save_data:saveData,updated_at:new Date().toISOString()},{onConflict:'user_id'});
-    if(insertError)throw insertError;
-    return old?'migrated':'new';
+  'use strict';
+  // À renseigner avec les clés publiques (anon/publishable) du projet Supabase.
+  // Ne jamais placer une clé service_role dans le navigateur.
+  const SUPABASE_URL = 'https://bmuyudetgxswhfixgpwl.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_f-vykFm_lPCvXGHe6ac0GQ_lNHA521g';
+  const overlay = document.getElementById('sbAuthOverlay');
+  const form = document.getElementById('sbAuthForm');
+  const message = document.getElementById('sbAuthMessage');
+  const usernameInput = document.getElementById('sbUsername');
+  const passwordInput = document.getElementById('sbPassword');
+  const confirmInput = document.getElementById('sbPasswordConfirm');
+  const confirmWrap = document.getElementById('sbConfirmWrap');
+  const submit = document.getElementById('sbAuthSubmit');
+  const loginTab = document.getElementById('sbLoginTab');
+  const signupTab = document.getElementById('sbSignupTab');
+  const accountLabel = document.getElementById('sbAccountLabel');
+  let mode = 'login';
+  let supabase = null;
+  let currentUser = null;
+  let saveTimer = null;
+  let saveInFlight = Promise.resolve();
+
+  const configured = () => SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('COLLE_ICI') && SUPABASE_ANON_KEY.length > 20 && !SUPABASE_ANON_KEY.includes('COLLE_ICI');
+  if (configured() && window.supabase?.createClient) {
+    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
   }
+  function say(text, error=false){ message.textContent=text; message.style.color=error?'#fca5a5':'#d6d3d1'; }
+  function setMode(next){
+    mode=next; const creating=mode==='signup';
+    loginTab.classList.toggle('active',!creating); signupTab.classList.toggle('active',creating);
+    confirmWrap.hidden=!creating; confirmInput.required=creating;
+    passwordInput.autocomplete=creating?'new-password':'current-password';
+    submit.textContent=creating?'CRÉER MON COMPTE':'SE CONNECTER';
+    say(creating?'Choisis un identifiant unique et confirme ton mot de passe.':'Entre ton identifiant et ton mot de passe.');
+  }
+  loginTab.addEventListener('click',()=>setMode('login'));
+  signupTab.addEventListener('click',()=>setMode('signup'));
+  function usernameEmail(username){
+    // Supabase Auth exige un champ e-mail. On génère un alias technique non utilisé pour recevoir des messages.
+    // L'utilisateur ne saisit ni ne possède d'adresse e-mail pour se connecter.
+    return username.toLowerCase()+'@shadowblade.local';
+  }
+  function setAccountUI(username){
+    if(accountLabel) accountLabel.textContent='CONNECTÉ : '+username;
+    const bar=document.getElementById('sbAccountBar'); if(bar) bar.style.display='flex';
+  }
+  function showGate(text){ overlay.hidden=false; if(text) say(text); }
   async function saveCloudNow(){
-    if(!currentUser||!cloudReady||syncing)return;
-    syncing=true;
+    if(!supabase || !currentUser || typeof saveData === 'undefined') return;
+    const payload=JSON.parse(JSON.stringify(saveData));
+    // Une erreur de sauvegarde précédente ne doit pas bloquer toutes les suivantes.
+    saveInFlight=saveInFlight.catch(()=>{}).then(async()=>{
+      const {error}=await supabase.from('shadow_blade_saves').upsert({user_id:currentUser.id,save_data:payload,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+      if(error) throw error;
+    });
+    try { await saveInFlight; }
+    catch(e){ console.error('Sauvegarde cloud impossible',e); say('Sauvegarde locale conservée, mais synchronisation impossible : '+(e.message||'erreur Supabase'),true); }
+  }
+  window.shadowBladeCloudSave=()=>{
+    if(!currentUser) return;
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(()=>saveCloudNow(),650);
+  };
+  async function loadCloudSave(){
+    const {data,error}=await supabase.from('shadow_blade_saves').select('save_data').eq('user_id',currentUser.id).maybeSingle();
+    if(error) throw error;
+    if(data?.save_data && typeof data.save_data==='object'){
+      // Fusion avec les valeurs par défaut pour conserver la compatibilité avec les nouvelles versions.
+      saveData={...saveData,...data.save_data};
+      try{localStorage.setItem('shadowBladeSave_v1',JSON.stringify(saveData));}catch(_e){}
+    } else {
+      // Première connexion : migration de la sauvegarde locale vers le compte.
+      await saveCloudNow();
+    }
+    if(typeof window.updateSoulsUI==='function') window.updateSoulsUI();
+    if(typeof window.renderConquestLevels==='function') window.renderConquestLevels();
+  }
+  async function enterGame(user, username){
+    currentUser=user; setAccountUI(username);
     try{
-      const snapshot=JSON.parse(JSON.stringify(saveData));
-      const {error}=await cloud.from('shadow_blade_saves').upsert({user_id:currentUser.id,save_data:snapshot,updated_at:new Date().toISOString()},{onConflict:'user_id'});
-      if(error)throw error;
-      localStorage.setItem('shadowBladeSave_v1',JSON.stringify(snapshot));
-      const b=$('sbAccountBadge');if(b)b.title='Sauvegarde cloud synchronisée';
-    }catch(e){console.warn('Shadow Blade cloud save:',e);const b=$('sbAccountBadge');if(b)b.title='Synchronisation en attente : '+e.message;}
-    finally{syncing=false;}
+      // La sauvegarde locale est un secours : si son ancien format déclenche une erreur,
+      // on continue quand même le chargement du compte distant.
+      try { if(typeof loadSaveData==='function') loadSaveData(); }
+      catch(localError) { console.warn('Lecture locale ignorée, chargement cloud poursuivi', localError); }
+      await loadCloudSave();
+      overlay.hidden=true;
+      say('');
+      // Autorise l'accès au jeu uniquement après le chargement de la sauvegarde.
+      document.querySelectorAll('#startBtn,#openConquestBtn,#openArmoryBtn').forEach(b=>b.disabled=false);
+    }catch(e){
+      currentUser=null;
+      console.error('Échec du chargement de la sauvegarde Shadow Blade', e);
+      const detail=e?.message||String(e)||'Erreur inconnue';
+      const code=e?.code||'';
+      // La table et les policies existent et sont correctes côté serveur ;
+      // on ne blâme donc la table que si l'erreur Postgres/PostgREST le confirme réellement.
+      const isMissingTable = code==='42P01' || /relation .*does not exist/i.test(detail);
+      const isRlsDenied = code==='42501' || /row-level security/i.test(detail);
+      let hint;
+      if (isMissingTable) hint = 'La table public.shadow_blade_saves est introuvable sur ce projet Supabase.';
+      else if (isRlsDenied) hint = 'Accès refusé par les règles de sécurité (RLS) de la table public.shadow_blade_saves.';
+      else hint = 'Erreur technique lors de la synchronisation cloud (pas un problème de table).';
+      showGate('Compte connecté, mais sauvegarde non chargée.\n'+hint+'\nDétail : '+detail);
+    }
   }
-  function queueCloudSave(){if(!currentUser||!cloudReady)return;clearTimeout(syncTimer);syncTimer=setTimeout(saveCloudNow,900);}
-  async function finishAuth(user){
-    if(!user)return;
-    if(currentUser?.id===user.id&&cloudReady)return;
-    if(authLoadingUserId===user.id&&authLoadPromise)return authLoadPromise;
-    authLoadingUserId=user.id;
-    authLoadPromise=(async()=>{
-      currentUser=user;
-      cloudReady=false;
-      $('sbAccountBadge').textContent=(user.user_metadata?.warrior_name||user.user_metadata?.username||user.email?.split('@')[0]||'GUERRIER').slice(0,18).toUpperCase();
-      // La connexion est validée par Supabase : ne jamais renvoyer le joueur
-      // au formulaire à cause d'une erreur de restauration ou d'interface.
-      hideGate();
-      $('sbAccountError').textContent='';
-      try{
-        const state=await loadCloudSave(user);
-        cloudReady=true;
-        try{if(typeof updateSoulsUI==='function')updateSoulsUI();}catch(e){console.error('Shadow Blade UI souls:',e);}
-        try{renderProfileCard();}catch(e){console.error('Shadow Blade UI profile:',e);}
-        try{
-          if(state==='migrated'&&typeof showCombatToast==='function')showCombatToast('ANCIENNE PROGRESSION IMPORTÉE EN LIGNE');
-          else if(state==='cloud'&&typeof showCombatToast==='function')showCombatToast('PROGRESSION CLOUD RESTAURÉE');
-        }catch(e){console.error('Shadow Blade notification:',e);}
-        try{dailyLoginReward();}catch(e){console.error('Shadow Blade daily reward:',e);}
-      }catch(e){
-        // Ne pas écraser la sauvegarde cloud et laisser le joueur accéder au jeu.
-        cloudReady=false;
-        console.error('Shadow Blade: cloud restore failed after successful auth',e);
-        const msg='Connecté, mais sauvegarde en ligne indisponible pour le moment. Ta progression cloud n’a pas été modifiée. Détail : '+(e?.message||String(e));
-        const oldError=$('sbAccountError');
-        if(oldError)oldError.textContent=msg;
-        try{if(typeof showCombatToast==='function')showCombatToast('CONNECTÉ · SYNCHRONISATION EN ATTENTE');}catch(_){}
-      }finally{
-        authLoadingUserId=null;authLoadPromise=null;
+  form.addEventListener('submit',async(e)=>{
+    e.preventDefault();
+    if(!supabase){say('Supabase n’est pas encore configuré dans ce fichier. Ajoute l’URL et la clé anon de ton projet dans le bloc de configuration.',true);return;}
+    const username=usernameInput.value.trim();
+    const password=passwordInput.value;
+    if(!/^[A-Za-z0-9_-]{3,20}$/.test(username)){say('Identifiant invalide : 3 à 20 caractères, lettres, chiffres, _ ou - uniquement.',true);return;}
+    if(password.length<8){say('Le mot de passe doit contenir au moins 8 caractères.',true);return;}
+    if(mode==='signup' && password!==confirmInput.value){say('Les deux mots de passe ne correspondent pas.',true);return;}
+    submit.disabled=true; submit.textContent='VEUILLEZ PATIENTER…';
+    try{
+      const email=usernameEmail(username);
+      if(mode==='signup'){
+        const {data,error}=await supabase.auth.signUp({email,password,options:{data:{username}}});
+        if(error) throw error;
+        if(!data.session || !data.user){say('Compte créé. Si la connexion automatique ne démarre pas, désactive la confirmation e-mail dans Supabase > Authentication > Providers > Email, puis connecte-toi.',true);return;}
+        await enterGame(data.user,username);
+      } else {
+        const {data,error}=await supabase.auth.signInWithPassword({email,password});
+        if(error) throw error;
+        await enterGame(data.user, data.user.user_metadata?.username || username);
       }
-    })();
-    return authLoadPromise;
-  }
-  async function signIn(){const username=$('sbAuthUsername').value.trim(),email=usernameToEmail(username),password=$('sbAuthPassword').value;if(!email||!password){$('sbAccountError').textContent='Entrez un pseudo valide (3 à 20 caractères : lettres, chiffres, point, tiret ou _ ) et votre mot de passe.';return;}try{$('sbAccountError').textContent='Connexion…';const {data,error}=await cloud.auth.signInWithPassword({email,password});if(error)throw error;await finishAuth(data.user);}catch(e){$('sbAccountError').textContent='Connexion impossible : pseudo ou mot de passe incorrect.';}}
-  async function signUp(){const username=$('sbAuthUsername').value.trim(),email=usernameToEmail(username),password=$('sbAuthPassword').value,name=$('sbAuthName').value.trim().replace(/\s+/g,' ');if(!email||password.length<6||name.length<2){$('sbAccountError').textContent='Choisissez un pseudo de 3 à 20 caractères, un mot de passe de 6 caractères minimum et un nom de guerrier.';return;}try{$('sbAccountError').textContent='Création du compte…';const {data,error}=await cloud.auth.signUp({email,password,options:{data:{warrior_name:name,username:username.toLowerCase()}}});if(error)throw error;if(data.session&&data.user)await finishAuth(data.user);else $('sbAccountError').textContent='Compte créé. Si la connexion ne se fait pas automatiquement, la confirmation des e-mails doit être désactivée dans Supabase.';}catch(e){$('sbAccountError').textContent=e.message;}}
-  async function signOut(){await saveCloudNow();await cloud.auth.signOut();currentUser=null;cloudReady=false;showGate('Vous êtes déconnecté.');}
-  $('sbSignIn').addEventListener('click',signIn);$('sbSignUp').addEventListener('click',signUp);
-  $('sbAuthPassword').addEventListener('keydown',e=>{if(e.key==='Enter')signIn();});
-  $('sbAuthUsername').addEventListener('keydown',e=>{if(e.key==='Enter')signIn();});
-  $('sbAccountBadge').addEventListener('click',signOut);
-  const oldPersist=persistSaveData;
-  persistSaveData=function(){oldPersist();queueCloudSave();};
-  function renderProfileCard(){
-    let host=$('sbProgressCard');if(!host){host=document.createElement('section');host.id='sbProgressCard';$('dailyContractCard')?.insertAdjacentElement('afterend',host);if(!host.isConnected)$('startScreen')?.querySelector('.max-w-2xl')?.appendChild(host);}
-    if(!host)return;const xp=saveData.profileXP||0,level=saveData.profileLevel||1,need=level*100,pct=Math.min(100,xp/need*100);
-    host.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px"><strong style="font:800 11px ui-monospace,monospace;letter-spacing:.12em;color:#e6c66e">RANG DU GUERRIER</strong><strong style="font:800 12px ui-monospace,monospace;color:#fff">NIVEAU ${level}</strong></div><div style="font:12px Georgia,serif;color:#b8b2a7;margin-top:5px">${saveData.totalKills||0} ennemis vaincus · ${saveData.totalBosses||0} boss terrassés</div><div class="sb-xp"><span style="width:${pct}%"></span></div><div style="display:flex;justify-content:space-between;margin-top:5px;font:10px ui-monospace,monospace;color:#aaa"><span>${xp} / ${need} XP</span><span>${need-xp} XP avant le niveau suivant</span></div><div style="font:10px ui-monospace,monospace;color:#d4af37;margin-top:9px">✦ Sauvegarde cloud automatique activée</div>`;
-  }
-  function addXP(amount){saveData.profileXP=(saveData.profileXP||0)+amount;let level=saveData.profileLevel||1,threshold=level*100,leveled=false;while(saveData.profileXP>=threshold){saveData.profileXP-=threshold;level++;threshold=level*100;leveled=true;saveData.souls=(saveData.souls||0)+20;}saveData.profileLevel=level;if(leveled&&typeof showCombatToast==='function')showCombatToast('NIVEAU SUPÉRIEUR ! +20 ÂMES PAR NIVEAU');persistSaveData();renderProfileCard();}
-  function dailyLoginReward(){const today=new Date().toLocaleDateString('en-CA');if(saveData.lastLoginReward===today)return;const yesterday=new Date(Date.now()-86400000).toLocaleDateString('en-CA');saveData.loginStreak=saveData.lastLoginDate===yesterday?(saveData.loginStreak||0)+1:1;saveData.lastLoginDate=today;saveData.lastLoginReward=today;const reward=10+Math.min(20,(saveData.loginStreak-1)*2);saveData.souls=(saveData.souls||0)+reward;persistSaveData();setTimeout(()=>{if(typeof showCombatToast==='function')showCombatToast('BON RETOUR · +'+reward+' ÂMES · JOUR '+saveData.loginStreak);},350);}
-  const oldDie=Enemy.prototype.die;Enemy.prototype.die=function(){const was=this._sbAccountCounted;oldDie.call(this);if(was)return;this._sbAccountCounted=true;saveData.totalKills=(saveData.totalKills||0)+1;if(this.isBoss)saveData.totalBosses=(saveData.totalBosses||0)+1;addXP(this.isBoss?35:10);const achievements=saveData.achievements||(saveData.achievements=[]);const milestones=[{id:'first_kill',goal:1,reward:10,label:'Premier sang'},{id:'kills_50',goal:50,reward:35,label:'Chasseur confirmé'},{id:'kills_200',goal:200,reward:80,label:'Légende des ombres'},{id:'boss_10',goal:10,reward:100,label:'Briseur de colosses'}];for(const m of milestones){const count=m.id==='boss_10'?saveData.totalBosses:saveData.totalKills;if(count>=m.goal&&!achievements.includes(m.id)){achievements.push(m.id);saveData.souls=(saveData.souls||0)+m.reward;if(typeof showCombatToast==='function')showCombatToast('SUCCÈS : '+m.label+' · +'+m.reward+' ÂMES');}}persistSaveData();renderProfileCard();};
-  window.addEventListener('pagehide',()=>{if(currentUser&&cloudReady){const snapshot=JSON.stringify(saveData);localStorage.setItem('shadowBladeSave_v1',snapshot);}});
-  cloud.auth.getSession().then(({data,error})=>{if(error){showGate(error.message);return;}if(data.session)finishAuth(data.session.user);else showGate();});
-  cloud.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_IN'&&session?.user&&session.user.id!==currentUser?.id)finishAuth(session.user);if(event==='SIGNED_OUT'){currentUser=null;cloudReady=false;showGate('Vous êtes déconnecté.');}});
+    }catch(err){
+      const raw=err?.message||'Erreur inconnue';
+      say(mode==='login'?'Connexion impossible : identifiant ou mot de passe incorrect, ou compte non configuré.\n'+raw:'Création impossible : cet identifiant existe peut-être déjà.\n'+raw,true);
+    }finally{submit.disabled=false;submit.textContent=mode==='signup'?'CRÉER MON COMPTE':'SE CONNECTER';}
+  });
+  document.getElementById('sbAccountSwitch')?.addEventListener('click',()=>showGate('Connecte-toi avec un autre compte.'));
+  document.getElementById('sbLogoutBtn')?.addEventListener('click',async()=>{
+    try{if(supabase) await supabase.auth.signOut();}catch(e){console.warn(e);}
+    currentUser=null; overlay.hidden=false; passwordInput.value=''; setMode('login'); say('Déconnecté. Connecte-toi pour charger ta progression.');
+  });
+  // Empêche de lancer une partie ou d'ouvrir les menus de progression sans compte connecté.
+  ['startBtn','openConquestBtn','openArmoryBtn'].forEach(id=>{
+    document.getElementById(id)?.addEventListener('click',(e)=>{if(!currentUser){e.stopImmediatePropagation();e.preventDefault();showGate('Connecte-toi pour jouer et retrouver ta sauvegarde.');}},true);
+  });
+  // Session déjà ouverte : récupération automatique du compte et de sa sauvegarde.
+  (async()=>{
+    if(!supabase){showGate('Connexion Supabase indisponible. Vérifie la configuration du projet.');say('Le client Supabase n’a pas pu être initialisé.',true);return;}
+    try{
+      const {data}=await supabase.auth.getSession();
+      if(data.session){const user=data.session.user;await enterGame(user,user.user_metadata?.username||user.email.split('@')[0]);}
+      else showGate('Connecte-toi ou crée un compte pour commencer.');
+    }catch(e){showGate('Impossible de vérifier la session Supabase : '+(e.message||''));}
+  })();
+  // Synchronise aussi lorsque l'onglet passe en arrière-plan ou se ferme.
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&currentUser)saveCloudNow();});
+  window.addEventListener('beforeunload',()=>{if(currentUser)saveCloudNow();});
 })();
 </script>
 
